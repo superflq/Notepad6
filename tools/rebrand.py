@@ -298,12 +298,23 @@ def main():
 			os.remove(path)
 			print('delete:', name)
 
-	# wiki submodule bookkeeping: the fork owns the wiki content
+	# wiki submodule bookkeeping: the fork owns the wiki content.
+	# Upstream may turn wiki/ into a git submodule (r6496); git then leaves a
+	# wiki~upstream_main gitlink that git add -A cannot index. Remove it.
 	wiki_git = os.path.join(REPO_DIR, 'wiki', '.git')
 	if os.path.exists(wiki_git):
 		import shutil
 		shutil.rmtree(wiki_git)
 		print('delete: wiki/.git/')
+	for name in os.listdir(REPO_DIR):
+		if name.startswith('wiki~'):
+			path = os.path.join(REPO_DIR, name)
+			if os.path.isdir(path):
+				import shutil
+				shutil.rmtree(path)
+			else:
+				os.remove(path)
+			print('delete:', name)
 
 	print(f'rebrand done, {changed} file(s) rewritten.')
 

@@ -62,6 +62,15 @@ jobs:
           "readme.md"
         )
         for f in $(git diff --name-only --diff-filter=U); do
+          # 上游若把 wiki/ 改成 git submodule（如 r6496），git 会把它挪成
+          # wiki~upstream_main（mode 160000，未 checkout），git add -A 无法索引，
+          # 必须连同索引项一起丢弃，保留本仓库汉化的 wiki/ 目录。
+          if [[ "$f" == wiki~* ]]; then
+            git rm -rf --cached --quiet -- "$f" 2>/dev/null || true
+            rm -rf -- "$f" 2>/dev/null || true
+            echo "丢弃上游 submodule 残留: $f"
+            continue
+          fi
           keep_ours=0
           for p in "${KEEP_OURS[@]}"; do
             if [[ "$f" == "$p" || "$f" == doc/* || "$f" == wiki/* ]]; then
@@ -73,6 +82,14 @@ jobs:
             git checkout --ours -- "$f" || true
           else
             git checkout --theirs -- "$f" || true
+          fi
+        done
+
+        # 兜底：清理上游可能引入的 wiki submodule 残留（目录与索引项）
+        for d in wiki~*; do
+          if [[ -e "$d" ]]; then
+            git rm -rf --cached --quiet -- "$d" 2>/dev/null || true
+            rm -rf -- "$d" 2>/dev/null || true
           fi
         done
 
