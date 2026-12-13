@@ -112,6 +112,14 @@ jobs:
     - name: 触发 CI 编译
       if: steps.check.outputs.has_updates == 'true'
       env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # gh 必须用与 checkout 相同的 token：GITHUB_TOKEN 无权触发其他 workflow，
+        # 只有 PAT（SYNC_TOKEN）才行；未配置 PAT 时上面用 GITHUB_TOKEN 的 push
+        # 同样不会触发 CI，此时需手动运行 CI 或在仓库配置 SYNC_TOKEN。
+        GH_TOKEN: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
       run: |
-        gh workflow run "CI" --ref main || echo "触发 CI 失败（如使用 GITHUB_TOKEN 推送，CI 不会自动运行）"
+        if gh workflow run "CI" --ref main; then
+          echo "已通过 PAT 触发 CI 编译"
+        else
+          echo "::warning::触发 CI 失败：GITHUB_TOKEN 无权触发其他工作流，且用它推送也不会触发 CI。"
+          echo "::warning::请在仓库 Settings > Secrets 配置名为 SYNC_TOKEN 的 PAT（需 repo 权限）以自动触发编译发布。"
+        fi
