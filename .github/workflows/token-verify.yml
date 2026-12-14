@@ -1,0 +1,41 @@
+name: Token Verify
+
+# 临时验证工作流：验证 SYNC_TOKEN 的两个关键能力，验证完删除
+#  1. 用 SYNC_TOKEN 推送提交 -> push 事件能否自动触发 CI
+#  2. 用 SYNC_TOKEN 跑 gh workflow run -> 能否触发 CI
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+        token: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+
+    - name: 配置 Git
+      run: |
+        git config user.name "verify-bot"
+        git config user.email "verify@noreply.local"
+
+    - name: 用 SYNC_TOKEN 推送验证提交
+      run: |
+        git commit --allow-empty -m "链路验证：SYNC_TOKEN 推送触发测试（临时）"
+        git push origin main 2>&1 | tail -2
+
+    - name: 用 SYNC_TOKEN 触发 CI
+      env:
+        GH_TOKEN: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+      run: |
+        if gh workflow run "CI" --ref main; then
+          echo "gh workflow run 成功（SYNC_TOKEN 可触发 CI）"
+        else
+          echo "::error::gh workflow run 失败，SYNC_TOKEN 权限不足"
+          exit 1
+        fi
