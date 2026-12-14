@@ -33,7 +33,7 @@ jobs:
         system:
         - { runner: windows-2025-vs2026, version: '2026' }
         - { runner: windows-2022, version: '2022' }
-        platform: [Win32, x64, ARM64, AVX2, AVX512]
+        platform: [Win32, x64, ARM64]
     name: MSVC ${{ matrix.system.version }} (${{ matrix.platform }})
     runs-on: ${{ matrix.system.runner }}
     steps:
@@ -155,7 +155,7 @@ jobs:
         else
           gh release create "$tag" artifacts/*.zip \
             --title "Notepad6 $tag" \
-            --notes "自动构建：Notepad6 简体中文版（Win32/x86、x64、ARM64、AVX2、AVX512）+ FindInFiles-net4.8。版本号 v<上游>.<本仓库>：前两段跟随上游（如 26.12），细版本号为本仓库自增编号（跳过含 4 的数字），上游版本变化时从 0001 重新开始。"
+            --notes "自动构建：Notepad6 简体中文版（Win32/x86、x64、ARM64）+ FindInFiles-net4.8。版本号 v<上游>.<本仓库>：前两段跟随上游（如 26.12），细版本号为本仓库自增编号（跳过含 4 的数字），上游版本变化时从 0001 重新开始。"
           echo "已创建 Release $tag"
         fi
 

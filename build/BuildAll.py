@@ -144,8 +144,8 @@ def make_release_artifact():
 	app_version = buildEnv['app_version']
 	zipDir = buildEnv['temp_zip_dir']
 	outDir = os.path.join(buildFolder, 'bin', 'Release')
-	# 本仓库产物只保留 HD (High-DPI) 支持的平台
-	archList = ['ARM64', 'AVX2', 'x64', 'AVX512']
+	# 本仓库产物只保留 HD (High-DPI) 支持的平台，且不含 AVX2/AVX512
+	archList = ['ARM64', 'x64']
 	for arch in archList:
 		folder = os.path.join(outDir, arch)
 		notepad6_exe = os.path.join(folder, 'Notepad6.exe')
