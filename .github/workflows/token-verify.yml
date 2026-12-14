@@ -1,7 +1,7 @@
 name: Token Verify
 
 # 临时验证工作流：验证 SYNC_TOKEN 的两个关键能力，验证完删除
-#  1. 用 SYNC_TOKEN 推送提交 -> push 事件能否自动触发 CI
+#  1. 用 SYNC_TOKEN 推送带文件变更的提交 -> push 事件能否自动触发 CI
 #  2. 用 SYNC_TOKEN 跑 gh workflow run -> 能否触发 CI
 on:
   workflow_dispatch:
@@ -24,9 +24,11 @@ jobs:
         git config user.name "verify-bot"
         git config user.email "verify@noreply.local"
 
-    - name: 用 SYNC_TOKEN 推送验证提交
+    - name: 用 SYNC_TOKEN 推送带文件变更的提交
       run: |
-        git commit --allow-empty -m "链路验证：SYNC_TOKEN 推送触发测试（临时）"
+        echo "链路验证标记 $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> License.txt
+        git add License.txt
+        git commit -m "链路验证：SYNC_TOKEN 推送文件变更触发测试（临时）"
         git push origin main 2>&1 | tail -2
 
     - name: 用 SYNC_TOKEN 触发 CI
