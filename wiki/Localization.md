@@ -8,7 +8,7 @@
 
 本仓库只维护简体中文版。若你需要其他语言或英文界面，建议：
 
-* 直接使用上游 [superflq/Notepad6](https://github.com/superflq/Notepad6)：它支持卫星语言 DLL（含多语言下载包），按系统语言自动切换。
+* 直接使用上游 [zufuliu/notepad4](https://github.com/zufuliu/notepad4/)：它支持卫星语言 DLL（含多语言下载包），按系统语言自动切换。
 * 或自行构建：参考上游 wiki 的本地化文档，把 `config.h` 中的 `NP2_ENABLE_APP_LOCALIZATION_DLL` 设为 1 并按上游流程构建语言 DLL。
 
 ## 给翻译贡献者

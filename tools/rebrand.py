@@ -148,6 +148,20 @@ TEXT_EXT_SKIP = {
 	'.bmp', '.cur', '.ico', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.exe', '.zip', '.7z',
 }
 
+# Fork-owned docs contain attribution text that MUST stay verbatim: the
+# upstream project URL and the "Notepad4 -> Notepad6" rename statement.
+# The global rules below would otherwise rewritem them into self-references
+# ("upstream superflq/Notepad6", "Notepad6 -> Notepad6"). Shield these exact
+# fragments before applying the rules and restore them afterwards.
+DOC_EXEMPT = {
+	'readme.md',
+	'wiki/Localization.md',
+}
+PROTECTED_FRAGMENTS = (
+	'zufuliu/notepad4',            # upstream repo URL (also inside https://...)
+	'Notepad4 → **Notepad6**',     # product rename explanation
+)
+
 
 def read_text(path):
 	with open(path, 'rb') as fd:
@@ -195,8 +209,24 @@ def rewrite_file(path):
 	had_crlf = '\r\n' in text
 	if had_crlf:
 		text = text.replace('\r\n', '\n')
+
+	# shield attribution fragments in fork-owned docs so the global rename
+	# rules don't corrupt the upstream reference or the rename statement.
+	# compare against the pre-shield text so protection alone never counts
+	# as a rewrite (keeps the run idempotent).
+	original = text
+	restore = {}
+	if rel in DOC_EXEMPT:
+		for i, frag in enumerate(PROTECTED_FRAGMENTS):
+			token = f'\x00NP6PROTECT{i}\x00'
+			if frag in text:
+				text = text.replace(frag, token)
+				restore[token] = frag
+
 	updated = apply_rules(text, rules)
-	if updated != text:
+	for token, frag in restore.items():
+		updated = updated.replace(token, frag)
+	if updated != original:
 		if had_crlf:
 			updated = updated.replace('\n', '\r\n')
 		write_text(path, updated, encoding)
