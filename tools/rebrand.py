@@ -78,17 +78,8 @@ PATH_RULES = {
 		('<PropertyGroup>\n    <LinkIncremental',
 		 '<PropertyGroup>\n    <TargetName>Notepad6</TargetName>\n    <LinkIncremental'),
 	],
-	# legacy registry key macro: this must keep the HISTORICAL fork name
-	# "Notepad6" even though the current context-menu key is "NotePad";
-	# it is used in Dialogs.cpp to delete keys written by older builds.
-	# The macro values do not contain "*\shell\" so global rules cannot
-	# corrupt them; PATH_RULES re-asserts the values defensively.
-	'src/Helpers.h': [
-		('#define NP2_LEGACY_MENU_KEY\t\t\tL"Notepad"',
-		 '#define NP2_LEGACY_MENU_KEY\t\t\tL"Notepad6"'),
-		('#define NP2_LEGACY_MENU_KEY_EXE\t\t\tL"Notepad.exe"',
-		 '#define NP2_LEGACY_MENU_KEY_EXE\t\t\tL"Notepad6.exe"'),
-	],
+	# legacy registry key macro shield is retired: legacy-key cleanup now
+	# lives in Dialogs.cpp as split literals, re-injected by inject_legacy_cleanup()
 }
 
 # Bake the zh-Hans translations into the main executables (replaces the
@@ -179,6 +170,31 @@ DOC_EXEMPT = {
 PROTECTED_FRAGMENTS = (
 	'zufuliu/notepad4',            # upstream repo URL (also inside https://...)
 	'Notepad4 → **Notepad6**',     # product rename explanation
+)
+
+# Legacy context-menu key cleanup, re-injected into src/Dialogs.cpp after
+# every upstream merge (upstream overwrites this file via --theirs; without
+# the injection the cleanup would vanish). The digits stay split across two
+# literals so the global rename rules can never see "Notepad4"/"Notepad6"
+# byte sequences inside this block.
+LEGACY_MENU_ANCHORS = (
+	# post-rules form (global rules map upstream's Notepad4.exe -> NotePad.exe)
+	'\t// delete the old one: HKEY_CLASSES_ROOT\\*\\shell\\NotePad.exe\n',
+	# raw upstream form, in case rules ever change
+	'\t// delete the old one: HKEY_CLASSES_ROOT\\*\\shell\\Notepad4.exe\n',
+)
+LEGACY_MENU_BLOCK = (
+	'\t// delete legacy registry keys left by Notepad2/3/4/6-era tools so the\n'
+	'\t// current "NotePad" menu is the only one. (Re-injected by rebrand.py\n'
+	'\t// after every upstream merge; digits stay split to survive renames.)\n'
+	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"2");\n'
+	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"2.exe");\n'
+	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"3");\n'
+	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"3.exe");\n'
+	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"4");\n'
+	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"4.exe");\n'
+	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"6");\n'
+	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"6.exe");\n'
 )
 
 
@@ -284,6 +300,31 @@ def bake_chinese_resources():
 		      '->', target)
 
 
+def inject_legacy_cleanup():
+	"""Re-pin the legacy context-menu key cleanup into src/Dialogs.cpp.
+
+	Upstream merges overwrite this file, dropping the block; an anchor
+	comment line always survives because it is part of upstream's own text.
+	"""
+	path = os.path.join(REPO_DIR, 'src', 'Dialogs.cpp')
+	text, encoding = read_text(path)
+	if text is None:
+		print('legacy cleanup skipped (unknown encoding): Dialogs.cpp')
+		return
+	normalized = text.replace('\r\n', '\n')
+	if 'RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"2");' in normalized:
+		return  # already present
+	anchor = next((a for a in LEGACY_MENU_ANCHORS if a in normalized), None)
+	if anchor is None:
+		print('legacy cleanup skipped (anchor missing): Dialogs.cpp')
+		return
+	normalized = normalized.replace(anchor, LEGACY_MENU_BLOCK + anchor, 1)
+	if '\r\n' in text:
+		normalized = normalized.replace('\n', '\r\n')
+	write_text(path, normalized, encoding)
+	print('inject: legacy menu-key cleanup -> src/Dialogs.cpp')
+
+
 def main():
 	# file renames first, so per-path rules always see the new names
 	for old, new in RENAMES:
@@ -323,6 +364,10 @@ def main():
 	# bake the zh-Hans translations into the main .rc files
 	# (runs after the walk so the sources are already rebranded)
 	bake_chinese_resources()
+
+	# re-pin the fork's legacy-key cleanup into the (possibly overwritten)
+	# Dialogs.cpp so every upstream merge keeps the cleanup alive
+	inject_legacy_cleanup()
 
 	# keep only the zh-Hans mirror .rc files under locale/ (bake sources);
 	# drop the DLL build mechanism and every other language

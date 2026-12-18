@@ -2581,11 +2581,19 @@ void UpdateSystemIntegrationStatus(DWORD mask, const SystemIntegrationInfo &info
 	wsprintf(command, L"\"%s\" \"%%1\"", tchModule);
 
 	// context menu
-	// delete legacy registry keys created by earlier fork builds; the
-	// NP2_LEGACY_MENU_KEY* macros intentionally keep the historical
-	// "Notepad6" name (see Helpers.h / rebrand.py PATH_RULES)
-	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\" NP2_LEGACY_MENU_KEY);
-	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\" NP2_LEGACY_MENU_KEY L".exe");
+	// delete legacy registry keys left by Notepad2/3/4/6-era tools so the
+	// current "NotePad" menu is the only one. (Re-injected by rebrand.py
+	// after every upstream merge; digits stay split to survive renames.)
+	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"2");
+	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"2.exe");
+	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"3");
+	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"3.exe");
+	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"4");
+	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"4.exe");
+	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"6");
+	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"6.exe");
+	// delete the old one: HKEY_CLASSES_ROOT\*\shell\NotePad.exe
+	//RegDeleteTree(HKEY_CLASSES_ROOT, NP2RegSubKey_ContextMenu L".exe");
 	if (mask & SystemIntegration_ContextMenu) {
 		HKEY hSubKey;
 		const LSTATUS status = Registry_CreateKey(HKEY_CLASSES_ROOT, NP2RegSubKey_ContextMenu L"\\command", &hSubKey);
