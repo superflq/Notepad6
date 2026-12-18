@@ -35,8 +35,8 @@ HKEY_CLASSES_ROOT\Folder\shell\matepath
 对于 Notepad6，勾选后添加以下注册表项：
 ```text
 HKEY_CLASSES_ROOT\Applications\Notepad6.exe
-    AppUserModelID          REG_SZ      Notepad Text Editor
-    FriendlyAppName         REG_SZ      Notepad Text Editor
+    AppUserModelID          REG_SZ      NotePad Text Editor
+    FriendlyAppName         REG_SZ      NotePad Text Editor
     shell\open\command
         (Default)           REG_SZ      "Notepad6.exe" "%1"
 ```

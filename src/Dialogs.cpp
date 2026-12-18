@@ -2489,8 +2489,8 @@ HKEY_CLASSES_ROOT\*\shell\NotePad
 		(Default)			REG_SZ		"Notepad6.exe" "%1"
 
 HKEY_CLASSES_ROOT\Applications\Notepad6.exe
-	AppUserModelID			REG_SZ		Notepad Text Editor
-	FriendlyAppName			REG_SZ		Notepad Text Editor
+	AppUserModelID			REG_SZ		NotePad Text Editor
+	FriendlyAppName			REG_SZ		NotePad Text Editor
 	shell\open\command
 		(Default)			REG_SZ		"Notepad6.exe" "%1"
 
@@ -2548,7 +2548,7 @@ bool NP2IsLegacyAppName(LPCWSTR name) noexcept {
 	}
 	LPCWSTR p = name + 7;
 	if (*p < L'0' || *p > L'9') {
-		return false; // current default "Notepad Text Editor" has no digits
+		return false; // current default "NotePad Text Editor" has no digits
 	}
 	while (*p >= L'0' && *p <= L'9') {
 		p++;

@@ -49,7 +49,7 @@ GLOBAL_RULES = [
 	('NOTEPAD4', 'NOTEPAD6'),
 	# fork-specific system-integration defaults (owner request, 2026-12-18):
 	# context-menu label "使用 Notepad 编辑(&1)", registry key
-	# HKCR\*\shell\NotePad, friendly app name "Notepad Text Editor".
+	# HKCR\*\shell\NotePad, friendly app name "NotePad Text Editor".
 	# Placed AFTER the product-name rules so upstream text is already
 	# normalized to "Notepad6..." before it is remapped.
 	('Edit with Notepad&4', 'Edit with Notepad&1'),
@@ -57,7 +57,9 @@ GLOBAL_RULES = [
 	('使用 Notepad6 编辑(&4)', '使用 Notepad 编辑(&1)'),
 	('*\\\\shell\\\\Notepad6', '*\\\\shell\\\\NotePad'),   # C/C++ escaped literals
 	('*\\shell\\Notepad6', '*\\shell\\NotePad'),           # docs / plain comments
-	('Notepad6 Text Editor', 'Notepad Text Editor'),
+	('Notepad6 Text Editor', 'NotePad Text Editor'),
+	# catch-all for digitless upstream text; must stay after the rule above
+	('Notepad Text Editor', 'NotePad Text Editor'),
 ]
 
 # per-file rules applied before the global ones (path relative to repo root)
@@ -69,7 +71,7 @@ PATH_RULES = {
 		 'L"Notepad6") || StrCaseEqual(arg1, L"Notepad6.exe"'),
 		# stale friendly names written by older builds ("Notepad<N> Text
 		# Editor") must not shadow the current default: normalize on read so
-		# the integration dialog shows "Notepad Text Editor" (owner request,
+		# the integration dialog shows "NotePad Text Editor" (owner request,
 		# 2026-12-18). Requires the NP2IsLegacyAppName helper, which
 		# inject_legacy_cleanup() pins before GetSystemIntegrationStatus().
 		('if (!Registry_GetString(hKey, L"FriendlyAppName", info.lpszName)) {',
@@ -222,7 +224,7 @@ LEGACY_HELPERS_BLOCK = (
 	'\t}\n'
 	'\tLPCWSTR p = name + 7;\n'
 	"\tif (*p < L'0' || *p > L'9') {\n"
-	'\t\treturn false; // current default "Notepad Text Editor" has no digits\n'
+	'\t\treturn false; // current default "NotePad Text Editor" has no digits\n'
 	'\t}\n'
 	"\twhile (*p >= L'0' && *p <= L'9') {\n"
 	'\t\tp++;\n'
