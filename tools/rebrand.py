@@ -67,6 +67,15 @@ PATH_RULES = {
 	'src/Dialogs.cpp': [
 		('L"Notepad4") || StrCaseEqual(arg1, L"Notepad4.exe"',
 		 'L"Notepad6") || StrCaseEqual(arg1, L"Notepad6.exe"'),
+		# stale friendly names written by older builds ("Notepad<N> Text
+		# Editor") must not shadow the current default: normalize on read so
+		# the integration dialog shows "Notepad Text Editor" (owner request,
+		# 2026-12-18). Requires the NP2IsLegacyAppName helper, which
+		# inject_legacy_cleanup() pins before GetSystemIntegrationStatus().
+		('if (!Registry_GetString(hKey, L"FriendlyAppName", info.lpszName)) {',
+		 'if (!Registry_GetString(hKey, L"FriendlyAppName", info.lpszName) || NP2IsLegacyAppName(info.lpszName)) {'),
+		('if (StrEqual(command, g_wchAppUserModelID)) {',
+		 'if (StrEqual(command, g_wchAppUserModelID) || NP2IsLegacyAppName(command)) {'),
 	],
 	# matepath default target application is the companion editor binary
 	'matepath/src/matepath.cpp': [
@@ -172,18 +181,62 @@ PROTECTED_FRAGMENTS = (
 	'Notepad4 → **Notepad6**',     # product rename explanation
 )
 
-# Legacy context-menu key cleanup, re-injected into src/Dialogs.cpp after
-# every upstream merge (upstream overwrites this file via --theirs; without
-# the injection the cleanup would vanish). The digits stay split across two
-# literals so the global rename rules can never see "Notepad4"/"Notepad6"
-# byte sequences inside this block.
+# Legacy-name helpers and the legacy context-menu key cleanup, re-injected
+# into src/Dialogs.cpp after every upstream merge (upstream overwrites this
+# file via --theirs; without the injection the fork behavior would vanish).
+# The helper functions are pinned before GetSystemIntegrationStatus(); the
+# cleanup loop is pinned inside UpdateSystemIntegrationStatus() before the
+# "delete the old one" comment. Digit sequences never appear inside the
+# injected string literals, so the global rename rules can never rewrite
+# the blocks and every run stays idempotent.
+LEGACY_HELPERS_ANCHORS = (
+	'DWORD GetSystemIntegrationStatus(SystemIntegrationInfo &info) noexcept {',
+	'DWORD GetSystemIntegrationStatus(SystemIntegrationInfo &info) {',  # fallback
+)
+LEGACY_HELPERS_MARKER = 'bool NP2IsLegacyAppName(LPCWSTR name) noexcept {'
+LEGACY_HELPERS_BLOCK = (
+	'// Legacy names left by older Notepad2/3/4/6 builds. Matched\n'
+	'// case-insensitively; digit sequences stay out of the string literals so\n'
+	"// the fork's rename rules can never rewrite them. (Re-injected by\n"
+	'// rebrand.py after every upstream merge.)\n'
+	'bool NP2IsLegacyMenuSubKeyName(LPCWSTR name) noexcept {\n'
+	'\t// context-menu keys: "Notepad", "Notepad<N>" and "Notepad<N>.exe"\n'
+	'\tif (__ascii_wcsnicmp(name, L"Notepad", 7) != 0) {\n'
+	'\t\treturn false;\n'
+	'\t}\n'
+	'\tLPCWSTR p = name + 7;\n'
+	"\twhile (*p >= L'0' && *p <= L'9') {\n"
+	'\t\tp++;\n'
+	'\t}\n'
+	"\treturn *p == L'\\0' || __ascii_wcsicmp(p, L\".exe\") == 0;\n"
+	'}\n'
+	'\n'
+	'bool NP2IsLegacyAppName(LPCWSTR name) noexcept {\n'
+	'\t// stale friendly names written by older builds: "Notepad<N> Text Editor"\n'
+	'\tif (__ascii_wcsnicmp(name, L"Notepad", 7) != 0) {\n'
+	'\t\treturn false;\n'
+	'\t}\n'
+	'\tLPCWSTR p = name + 7;\n'
+	"\tif (*p < L'0' || *p > L'9') {\n"
+	'\t\treturn false; // current default "Notepad Text Editor" has no digits\n'
+	'\t}\n'
+	"\twhile (*p >= L'0' && *p <= L'9') {\n"
+	'\t\tp++;\n'
+	'\t}\n'
+	'\treturn __ascii_wcsicmp(p, L" Text Editor") == 0;\n'
+	'}\n'
+	'\n'
+)
+
 LEGACY_MENU_ANCHORS = (
 	# post-rules form (global rules map upstream's Notepad4.exe -> NotePad.exe)
 	'\t// delete the old one: HKEY_CLASSES_ROOT\\*\\shell\\NotePad.exe\n',
 	# raw upstream form, in case rules ever change
 	'\t// delete the old one: HKEY_CLASSES_ROOT\\*\\shell\\Notepad4.exe\n',
 )
-LEGACY_MENU_BLOCK = (
+LEGACY_MENU_MARKER = 'if (NP2IsLegacyMenuSubKeyName(name)) {'
+# retired form injected before 2026-12-18: migrated to the enumeration block
+LEGACY_MENU_BLOCK_OLD = (
 	'\t// delete legacy registry keys left by Notepad2/3/4/6-era tools so the\n'
 	'\t// current "NotePad" menu is the only one. (Re-injected by rebrand.py\n'
 	'\t// after every upstream merge; digits stay split to survive renames.)\n'
@@ -195,6 +248,41 @@ LEGACY_MENU_BLOCK = (
 	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"4.exe");\n'
 	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"6");\n'
 	'\tRegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"6.exe");\n'
+)
+# enumerates every HKCR\*\shell child matching "Notepad", "Notepad<N>" or
+# "Notepad<N>.exe" (case-insensitive) and deletes it. Runs on confirmation
+# only, BEFORE the new key is written: the empty-suffix form is the same
+# registry key as the fork's own "NotePad" (case-insensitive), so deleting
+# it here is safe — the code below recreates it with fresh values.
+LEGACY_MENU_BLOCK = (
+	'\t// delete legacy registry keys left by Notepad2/3/4/6-era tools so the\n'
+	'\t// current "NotePad" menu is the only one: any "Notepad", "Notepad<N>"\n'
+	'\t// and "Notepad<N>.exe" key under *\\shell is removed. Runs on\n'
+	'\t// confirmation only, before the new key below is written ("Notepad" and\n'
+	'\t// "NotePad" are the same registry key, so deleting it here is safe).\n'
+	'\t// (Re-injected by rebrand.py after every upstream merge.)\n'
+	'\t{\n'
+	'\t\tHKEY hShellKey;\n'
+	'\t\tif (RegOpenKeyEx(HKEY_CLASSES_ROOT, L"*\\\\shell", 0, KEY_READ, &hShellKey) == ERROR_SUCCESS) {\n'
+	'\t\t\tDWORD index = 0;\n'
+	'\t\t\tfor (;;) {\n'
+	'\t\t\t\tWCHAR name[256];\n'
+	'\t\t\t\tDWORD cchName = COUNTOF(name);\n'
+	'\t\t\t\tif (RegEnumKeyEx(hShellKey, index, name, &cchName, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) {\n'
+	'\t\t\t\t\tbreak;\n'
+	'\t\t\t\t}\n'
+	'\t\t\t\tif (NP2IsLegacyMenuSubKeyName(name)) {\n'
+	'\t\t\t\t\tWCHAR path[288];\n'
+	'\t\t\t\t\twsprintf(path, L"*\\\\shell\\\\%s", name);\n'
+	'\t\t\t\t\tif (RegDeleteTree(HKEY_CLASSES_ROOT, path) == ERROR_SUCCESS) {\n'
+	'\t\t\t\t\t\tcontinue; // deleted: the next key shifts to this index\n'
+	'\t\t\t\t\t}\n'
+	'\t\t\t\t}\n'
+	'\t\t\t\tindex++;\n'
+	'\t\t\t}\n'
+	'\t\t\tRegCloseKey(hShellKey);\n'
+	'\t\t}\n'
+	'\t}\n'
 )
 
 
@@ -301,10 +389,16 @@ def bake_chinese_resources():
 
 
 def inject_legacy_cleanup():
-	"""Re-pin the legacy context-menu key cleanup into src/Dialogs.cpp.
+	"""Re-pin the legacy-name helpers and key cleanup into src/Dialogs.cpp.
 
-	Upstream merges overwrite this file, dropping the block; an anchor
-	comment line always survives because it is part of upstream's own text.
+	Upstream merges overwrite this file, dropping the blocks; the anchors
+	are upstream's own text and always survive. Stages (each idempotent):
+	  1. migrate the retired hardcoded RegDeleteTree block to the
+	     enumeration form (repos created before 2026-12-18);
+	  2. inject the NP2IsLegacy*() helpers before GetSystemIntegrationStatus()
+	     (the PATH_RULES condition rewrites reference them);
+	  3. inject the enumeration cleanup into UpdateSystemIntegrationStatus(),
+	     only when the helpers are present so the file always compiles.
 	"""
 	path = os.path.join(REPO_DIR, 'src', 'Dialogs.cpp')
 	text, encoding = read_text(path)
@@ -312,17 +406,38 @@ def inject_legacy_cleanup():
 		print('legacy cleanup skipped (unknown encoding): Dialogs.cpp')
 		return
 	normalized = text.replace('\r\n', '\n')
-	if 'RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\\\shell\\\\Notepad" L"2");' in normalized:
-		return  # already present
-	anchor = next((a for a in LEGACY_MENU_ANCHORS if a in normalized), None)
-	if anchor is None:
-		print('legacy cleanup skipped (anchor missing): Dialogs.cpp')
-		return
-	normalized = normalized.replace(anchor, LEGACY_MENU_BLOCK + anchor, 1)
-	if '\r\n' in text:
-		normalized = normalized.replace('\n', '\r\n')
-	write_text(path, normalized, encoding)
-	print('inject: legacy menu-key cleanup -> src/Dialogs.cpp')
+	changed = False
+
+	# stage 1: retire the hardcoded block
+	if LEGACY_MENU_BLOCK_OLD in normalized:
+		normalized = normalized.replace(LEGACY_MENU_BLOCK_OLD, LEGACY_MENU_BLOCK, 1)
+		changed = True
+		print('migrate: legacy menu-key cleanup -> enumeration form')
+
+	# stage 2: legacy-name helpers (must exist before stage 3 references them)
+	if LEGACY_HELPERS_MARKER not in normalized:
+		anchor = next((a for a in LEGACY_HELPERS_ANCHORS if a in normalized), None)
+		if anchor is None:
+			print('legacy helpers skipped (anchor missing): Dialogs.cpp')
+		else:
+			normalized = normalized.replace(anchor, LEGACY_HELPERS_BLOCK + anchor, 1)
+			changed = True
+			print('inject: legacy-name helpers -> src/Dialogs.cpp')
+
+	# stage 3: enumeration cleanup of *\shell\Notepad<N> keys
+	if LEGACY_HELPERS_MARKER in normalized and LEGACY_MENU_MARKER not in normalized:
+		anchor = next((a for a in LEGACY_MENU_ANCHORS if a in normalized), None)
+		if anchor is None:
+			print('legacy cleanup skipped (anchor missing): Dialogs.cpp')
+		else:
+			normalized = normalized.replace(anchor, LEGACY_MENU_BLOCK + anchor, 1)
+			changed = True
+			print('inject: legacy menu-key cleanup -> src/Dialogs.cpp')
+
+	if changed:
+		if '\r\n' in text:
+			normalized = normalized.replace('\n', '\r\n')
+		write_text(path, normalized, encoding)
 
 
 def main():

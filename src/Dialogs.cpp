@@ -2525,6 +2525,37 @@ struct SystemIntegrationInfo {
 #define samDesired_WOW64_64KEY	KEY_WOW64_64KEY
 #endif
 
+// Legacy names left by older Notepad2/3/4/6 builds. Matched
+// case-insensitively; digit sequences stay out of the string literals so
+// the fork's rename rules can never rewrite them. (Re-injected by
+// rebrand.py after every upstream merge.)
+bool NP2IsLegacyMenuSubKeyName(LPCWSTR name) noexcept {
+	// context-menu keys: "Notepad", "Notepad<N>" and "Notepad<N>.exe"
+	if (__ascii_wcsnicmp(name, L"Notepad", 7) != 0) {
+		return false;
+	}
+	LPCWSTR p = name + 7;
+	while (*p >= L'0' && *p <= L'9') {
+		p++;
+	}
+	return *p == L'\0' || __ascii_wcsicmp(p, L".exe") == 0;
+}
+
+bool NP2IsLegacyAppName(LPCWSTR name) noexcept {
+	// stale friendly names written by older builds: "Notepad<N> Text Editor"
+	if (__ascii_wcsnicmp(name, L"Notepad", 7) != 0) {
+		return false;
+	}
+	LPCWSTR p = name + 7;
+	if (*p < L'0' || *p > L'9') {
+		return false; // current default "Notepad Text Editor" has no digits
+	}
+	while (*p >= L'0' && *p <= L'9') {
+		p++;
+	}
+	return __ascii_wcsicmp(p, L" Text Editor") == 0;
+}
+
 DWORD GetSystemIntegrationStatus(SystemIntegrationInfo &info) noexcept {
 	DWORD mask = 0;
 	WCHAR tchModule[MAX_PATH];
@@ -2549,11 +2580,11 @@ DWORD GetSystemIntegrationStatus(SystemIntegrationInfo &info) noexcept {
 	// jump list
 	status = RegOpenKeyEx(HKEY_CLASSES_ROOT, NP2RegSubKey_JumpList, 0, KEY_READ, &hKey);
 	if (status == ERROR_SUCCESS) {
-		if (!Registry_GetString(hKey, L"FriendlyAppName", info.lpszName)) {
+		if (!Registry_GetString(hKey, L"FriendlyAppName", info.lpszName) || NP2IsLegacyAppName(info.lpszName)) {
 			info.lpszName[0] = L'\0';
 		}
 		if (Registry_GetString(hKey, L"AppUserModelID", command)) {
-			if (StrEqual(command, g_wchAppUserModelID)) {
+			if (StrEqual(command, g_wchAppUserModelID) || NP2IsLegacyAppName(command)) {
 				if (Registry_GetSubKeyDefaultString(hKey, L"shell\\open\\command", command)) {
 					if (StrStrI(command, tchModule) != nullptr) {
 						mask |= SystemIntegration_JumpList;
@@ -2582,16 +2613,33 @@ void UpdateSystemIntegrationStatus(DWORD mask, const SystemIntegrationInfo &info
 
 	// context menu
 	// delete legacy registry keys left by Notepad2/3/4/6-era tools so the
-	// current "NotePad" menu is the only one. (Re-injected by rebrand.py
-	// after every upstream merge; digits stay split to survive renames.)
-	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"2");
-	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"2.exe");
-	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"3");
-	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"3.exe");
-	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"4");
-	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"4.exe");
-	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"6");
-	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\Notepad" L"6.exe");
+	// current "NotePad" menu is the only one: any "Notepad", "Notepad<N>"
+	// and "Notepad<N>.exe" key under *\shell is removed. Runs on
+	// confirmation only, before the new key below is written ("Notepad" and
+	// "NotePad" are the same registry key, so deleting it here is safe).
+	// (Re-injected by rebrand.py after every upstream merge.)
+	{
+		HKEY hShellKey;
+		if (RegOpenKeyEx(HKEY_CLASSES_ROOT, L"*\\shell", 0, KEY_READ, &hShellKey) == ERROR_SUCCESS) {
+			DWORD index = 0;
+			for (;;) {
+				WCHAR name[256];
+				DWORD cchName = COUNTOF(name);
+				if (RegEnumKeyEx(hShellKey, index, name, &cchName, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) {
+					break;
+				}
+				if (NP2IsLegacyMenuSubKeyName(name)) {
+					WCHAR path[288];
+					wsprintf(path, L"*\\shell\\%s", name);
+					if (RegDeleteTree(HKEY_CLASSES_ROOT, path) == ERROR_SUCCESS) {
+						continue; // deleted: the next key shifts to this index
+					}
+				}
+				index++;
+			}
+			RegCloseKey(hShellKey);
+		}
+	}
 	// delete the old one: HKEY_CLASSES_ROOT\*\shell\NotePad.exe
 	//RegDeleteTree(HKEY_CLASSES_ROOT, NP2RegSubKey_ContextMenu L".exe");
 	if (mask & SystemIntegration_ContextMenu) {
