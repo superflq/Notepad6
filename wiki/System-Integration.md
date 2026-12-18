@@ -11,8 +11,8 @@
 ## 将 Notepad6 或 matepath 添加到 Windows 资源管理器右键菜单
 对于 Notepad6，勾选后添加以下注册表项：
 ```text
-HKEY_CLASSES_ROOT\*\shell\Notepad6
-    (Default)               REG_SZ      Edit with Notepad6
+HKEY_CLASSES_ROOT\*\shell\NotePad
+    (Default)               REG_SZ      Edit with Notepad
     icon                    REG_SZ      Notepad6.exe
     command
         (Default)           REG_SZ      "Notepad6.exe" "%1"
@@ -27,16 +27,16 @@ HKEY_CLASSES_ROOT\Folder\shell\matepath
         (Default)           REG_SZ      "matepath.exe" "%1"
 ```
 
-其中 `Edit with Notepad6` 或 `Open in matepath` 是系统集成对话框的"右键菜单文字"输入框内容；Notepad6.exe 或 matepath.exe 是 Notepad6.exe 或 matepath.exe 的完整路径。
+其中 `Edit with Notepad` 或 `Open in matepath` 是系统集成对话框的"右键菜单文字"输入框内容；Notepad6.exe 或 matepath.exe 是 Notepad6.exe 或 matepath.exe 的完整路径。
 
-💡注意：在 Windows XP 上，取消勾选该选项时程序可能无法移除此集成，此时请手动运行 regedit.exe，删除 `HKEY_CLASSES_ROOT\*\shell\Notepad6` 或 `HKEY_CLASSES_ROOT\Folder\shell\matepath`。
+💡注意：在 Windows XP 上，取消勾选该选项时程序可能无法移除此集成，此时请手动运行 regedit.exe，删除 `HKEY_CLASSES_ROOT\*\shell\NotePad` 或 `HKEY_CLASSES_ROOT\Folder\shell\matepath`。
 
 ## 启用任务栏跳转列表
 对于 Notepad6，勾选后添加以下注册表项：
 ```text
 HKEY_CLASSES_ROOT\Applications\Notepad6.exe
-    AppUserModelID          REG_SZ      Notepad6 Text Editor
-    FriendlyAppName         REG_SZ      Notepad6 Text Editor
+    AppUserModelID          REG_SZ      Notepad Text Editor
+    FriendlyAppName         REG_SZ      Notepad Text Editor
     shell\open\command
         (Default)           REG_SZ      "Notepad6.exe" "%1"
 ```

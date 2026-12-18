@@ -2482,15 +2482,15 @@ INT_PTR InfoBox(UINT uType, LPCWSTR lpstrSetting, UINT uidMessage, ...) noexcept
 }
 
 /*
-HKEY_CLASSES_ROOT\*\shell\Notepad6
-	(Default)				REG_SZ		Edit with Notepad6
+HKEY_CLASSES_ROOT\*\shell\NotePad
+	(Default)				REG_SZ		Edit with Notepad
 	icon					REG_SZ		Notepad6.exe
 	command
 		(Default)			REG_SZ		"Notepad6.exe" "%1"
 
 HKEY_CLASSES_ROOT\Applications\Notepad6.exe
-	AppUserModelID			REG_SZ		Notepad6 Text Editor
-	FriendlyAppName			REG_SZ		Notepad6 Text Editor
+	AppUserModelID			REG_SZ		Notepad Text Editor
+	FriendlyAppName			REG_SZ		Notepad Text Editor
 	shell\open\command
 		(Default)			REG_SZ		"Notepad6.exe" "%1"
 
@@ -2581,8 +2581,11 @@ void UpdateSystemIntegrationStatus(DWORD mask, const SystemIntegrationInfo &info
 	wsprintf(command, L"\"%s\" \"%%1\"", tchModule);
 
 	// context menu
-	// delete the old one: HKEY_CLASSES_ROOT\*\shell\Notepad6.exe
-	//RegDeleteTree(HKEY_CLASSES_ROOT, NP2RegSubKey_ContextMenu L".exe");
+	// delete legacy registry keys created by earlier fork builds; the
+	// NP2_LEGACY_MENU_KEY* macros intentionally keep the historical
+	// "Notepad6" name (see Helpers.h / rebrand.py PATH_RULES)
+	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\" NP2_LEGACY_MENU_KEY);
+	RegDeleteTree(HKEY_CLASSES_ROOT, L"*\\shell\\" NP2_LEGACY_MENU_KEY L".exe");
 	if (mask & SystemIntegration_ContextMenu) {
 		HKEY hSubKey;
 		const LSTATUS status = Registry_CreateKey(HKEY_CLASSES_ROOT, NP2RegSubKey_ContextMenu L"\\command", &hSubKey);

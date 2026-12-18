@@ -21,7 +21,7 @@
 
 //==== Main Window ============================================================
 #define WC_NOTEPAD6 L"Notepad6"
-#define MY_APPUSERMODELID	L"Notepad6 Text Editor"
+#define MY_APPUSERMODELID	L"Notepad Text Editor"
 
 enum TripleBoolean {
 	TripleBoolean_False = 0,

@@ -938,8 +938,11 @@ struct IniSectionBuilder {
 	}
 };
 
-#define NP2RegSubKey_ContextMenu	L"*\\shell\\Notepad6"
+#define NP2RegSubKey_ContextMenu	L"*\\shell\\NotePad"
 #define NP2RegSubKey_JumpList		L"Applications\\Notepad6.exe"
+// historical fork key names; kept intact by rebrand.py via legacy-macro Shield
+#define NP2_LEGACY_MENU_KEY			L"Notepad6"
+#define NP2_LEGACY_MENU_KEY_EXE		L"Notepad6.exe"
 
 template <DWORD cchDest>
 [[nodiscard]] inline bool Registry_GetStringEx(HKEY hKey, LPCWSTR lpSubKey, LPCWSTR valueName, WCHAR (&value)[cchDest], DWORD samDesired = RRF_RT_REG_SZ) noexcept {

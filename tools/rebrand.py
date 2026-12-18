@@ -47,9 +47,17 @@ GLOBAL_RULES = [
 	('Notepad4', 'Notepad6'),
 	('notepad4', 'notepad6'),
 	('NOTEPAD4', 'NOTEPAD6'),
-	# mnemonic in "Edit with Notepad6" strings follows the product number
-	('Edit with Notepad&4', 'Edit with Notepad&6'),
-	('使用 Notepad6 编辑(&4)', '使用 Notepad6 编辑(&6)'),
+	# fork-specific system-integration defaults (owner request, 2026-12-18):
+	# context-menu label "使用 Notepad 编辑(&1)", registry key
+	# HKCR\*\shell\NotePad, friendly app name "Notepad Text Editor".
+	# Placed AFTER the product-name rules so upstream text is already
+	# normalized to "Notepad6..." before it is remapped.
+	('Edit with Notepad&4', 'Edit with Notepad&1'),
+	('Edit with Notepad6', 'Edit with Notepad'),
+	('使用 Notepad6 编辑(&4)', '使用 Notepad 编辑(&1)'),
+	('*\\\\shell\\\\Notepad6', '*\\\\shell\\\\NotePad'),   # C/C++ escaped literals
+	('*\\shell\\Notepad6', '*\\shell\\NotePad'),           # docs / plain comments
+	('Notepad6 Text Editor', 'Notepad Text Editor'),
 ]
 
 # per-file rules applied before the global ones (path relative to repo root)
@@ -69,6 +77,17 @@ PATH_RULES = {
 	'build/VisualStudio/Notepad6.vcxproj': [
 		('<PropertyGroup>\n    <LinkIncremental',
 		 '<PropertyGroup>\n    <TargetName>Notepad6</TargetName>\n    <LinkIncremental'),
+	],
+	# legacy registry key macro: this must keep the HISTORICAL fork name
+	# "Notepad6" even though the current context-menu key is "NotePad";
+	# it is used in Dialogs.cpp to delete keys written by older builds.
+	# The macro values do not contain "*\shell\" so global rules cannot
+	# corrupt them; PATH_RULES re-asserts the values defensively.
+	'src/Helpers.h': [
+		('#define NP2_LEGACY_MENU_KEY\t\t\tL"Notepad"',
+		 '#define NP2_LEGACY_MENU_KEY\t\t\tL"Notepad6"'),
+		('#define NP2_LEGACY_MENU_KEY_EXE\t\t\tL"Notepad.exe"',
+		 '#define NP2_LEGACY_MENU_KEY_EXE\t\t\tL"Notepad6.exe"'),
 	],
 }
 
