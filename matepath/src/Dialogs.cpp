@@ -958,9 +958,11 @@ void UpdateSystemIntegrationStatus(DWORD mask, LPCWSTR lpszText, LPCWSTR lpszNam
 		const LSTATUS status = Registry_CreateKey(HKEY_CLASSES_ROOT, NP2RegSubKey_ContextMenu L"\\command", &hSubKey);
 		if (status == ERROR_SUCCESS) {
 			HKEY hKey;
+			WCHAR icon[MAX_PATH + 8];
+			wsprintf(icon, L"\"%s\",0", tchModule);
 			RegOpenKeyEx(HKEY_CLASSES_ROOT, NP2RegSubKey_ContextMenu, 0, KEY_WRITE, &hKey);
 			Registry_SetDefaultString(hKey, lpszText);
-			Registry_SetString(hKey, L"icon", tchModule);
+			Registry_SetString(hKey, L"Icon", icon);
 			Registry_SetDefaultString(hSubKey, command);
 			RegCloseKey(hKey);
 			RegCloseKey(hSubKey);

@@ -2556,6 +2556,13 @@ bool NP2IsLegacyAppName(LPCWSTR name) noexcept {
 	return __ascii_wcsicmp(p, L" Text Editor") == 0;
 }
 
+bool NP2IsLegacyMenuText(LPCWSTR text) noexcept {
+	// menu labels written by older builds spell the product lowercase
+	// ("Notepad"); the current default matches the registry key case
+	// ("NotePad"). Case-sensitive on purpose.
+	return wcsstr(text, L"Notepad") != nullptr;
+}
+
 DWORD GetSystemIntegrationStatus(SystemIntegrationInfo &info) noexcept {
 	DWORD mask = 0;
 	WCHAR tchModule[MAX_PATH];
@@ -2640,6 +2647,23 @@ void UpdateSystemIntegrationStatus(DWORD mask, const SystemIntegrationInfo &info
 			RegCloseKey(hShellKey);
 		}
 	}
+	// drop stale MuiCache entries for this executable so "Open with" and
+	// the taskbar show the current friendly name instead of a name cached
+	// by an older build (HKCU, no elevation required).
+	{
+		WCHAR muiPath[512];
+		lstrcpy(muiPath,
+			L"Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache");
+		HKEY hMui;
+		if (RegOpenKeyEx(HKEY_CURRENT_USER, muiPath, 0, KEY_SET_VALUE, &hMui) == ERROR_SUCCESS) {
+			WCHAR value[MAX_PATH + 32];
+			wsprintf(value, L"%s.FriendlyAppName", tchModule);
+			RegDeleteValue(hMui, value);
+			wsprintf(value, L"%s.ApplicationCompany", tchModule);
+			RegDeleteValue(hMui, value);
+			RegCloseKey(hMui);
+		}
+	}
 	// delete the old one: HKEY_CLASSES_ROOT\*\shell\NotePad.exe
 	//RegDeleteTree(HKEY_CLASSES_ROOT, NP2RegSubKey_ContextMenu L".exe");
 	if (mask & SystemIntegration_ContextMenu) {
@@ -2649,7 +2673,9 @@ void UpdateSystemIntegrationStatus(DWORD mask, const SystemIntegrationInfo &info
 			HKEY hKey;
 			RegOpenKeyEx(HKEY_CLASSES_ROOT, NP2RegSubKey_ContextMenu, 0, KEY_WRITE, &hKey);
 			Registry_SetDefaultString(hKey, info.lpszText);
-			Registry_SetString(hKey, L"icon", tchModule);
+			WCHAR icon[MAX_PATH + 8];
+			wsprintf(icon, L"\"%s\",0", tchModule);
+			Registry_SetString(hKey, L"Icon", icon);
 			Registry_SetDefaultString(hSubKey, command);
 			RegCloseKey(hKey);
 			RegCloseKey(hSubKey);
@@ -2761,7 +2787,7 @@ INT_PTR CALLBACK SystemIntegrationDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, L
 		SetWindowLongPtr(hwnd, DWLP_USER, mask);
 
 		HWND hwndCtl = GetDlgItem(hwnd, IDC_CONTEXT_MENU_TEXT);
-		if (StrIsEmpty(info.lpszText)) {
+		if (StrIsEmpty(info.lpszText) || NP2IsLegacyMenuText(info.lpszText)) {
 			GetString(IDS_LINKDESCRIPTION, info.lpszText, COUNTOF(info.lpszText));
 		}
 		Edit_SetText(hwndCtl, info.lpszText);

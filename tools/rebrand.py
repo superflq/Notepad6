@@ -76,6 +76,10 @@ PATH_RULES = {
 		 'if (!Registry_GetString(hKey, L"FriendlyAppName", info.lpszName) || NP2IsLegacyAppName(info.lpszName)) {'),
 		('if (StrEqual(command, g_wchAppUserModelID)) {',
 		 'if (StrEqual(command, g_wchAppUserModelID) || NP2IsLegacyAppName(command)) {'),
+		# legacy menu labels ("Notepad" lowercase) fall back to the current
+		# default; requires the NP2IsLegacyMenuText helper from the inject block
+		('if (StrIsEmpty(info.lpszText)) {',
+		 'if (StrIsEmpty(info.lpszText) || NP2IsLegacyMenuText(info.lpszText)) {'),
 	],
 	# matepath default target application is the companion editor binary
 	'matepath/src/matepath.cpp': [
@@ -224,6 +228,13 @@ LEGACY_HELPERS_BLOCK = (
 	'\t\tp++;\n'
 	'\t}\n'
 	'\treturn __ascii_wcsicmp(p, L" Text Editor") == 0;\n'
+	'}\n'
+	'\n'
+	'bool NP2IsLegacyMenuText(LPCWSTR text) noexcept {\n'
+	'\t// menu labels written by older builds spell the product lowercase\n'
+	'\t// ("Notepad"); the current default matches the registry key case\n'
+	'\t// ("NotePad"). Case-sensitive on purpose.\n'
+	'\treturn wcsstr(text, L"Notepad") != nullptr;\n'
 	'}\n'
 	'\n'
 )
@@ -463,7 +474,7 @@ def main():
 
 	changed = 0
 	for root, dirs, files in os.walk(REPO_DIR):
-		dirs[:] = [d for d in dirs if d not in ('.git', '.workbuddy', '__pycache__', 'scintilla', 'bin', 'obj', 'temp_zip_dir')]
+		dirs[:] = [d for d in dirs if d not in ('.git', '.workbuddy', '__pycache__', 'scintilla', 'bin', 'obj', 'temp_zip_dir', 'registry-compare')]
 		for name in files:
 			ext = os.path.splitext(name)[1].lower()
 			if ext in TEXT_EXT_SKIP:
