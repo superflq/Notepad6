@@ -102,11 +102,21 @@ jobs:
     - name: 提交并推送
       if: steps.check.outputs.has_updates == 'true'
       run: |
-        if git diff --cached --quiet; then
-          echo "没有需要提交的变更"
+        # 注意：git merge --no-edit 在"干净合并"时已经自动创建合并提交，
+        # 此时暂存区与 HEAD 一致，git diff --cached --quiet 恒为真，
+        # 不能用它判断是否有变更（否则合并结果会被静默丢弃）。
+        # 正确判据：HEAD 是否已领先 origin/main；冲突路径（未自动提交、
+        # 由冲突解决 + git add -A 暂存）则再补一次 commit。
+        git fetch origin main
+        if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] \
+           && git diff --cached --quiet \
+           && [ ! -f .git/MERGE_HEAD ]; then
+          echo "没有需要推送的变更"
           exit 0
         fi
-        git commit -m "同步上游 zufuliu/notepad4 并重新应用 Notepad6 定制"
+        # 冲突路径：暂存区有未提交的合并结果 → 现在提交
+        git diff --cached --quiet || \
+          git commit -m "同步上游 zufuliu/notepad4 并重新应用 Notepad6 定制"
         git push
 
     - name: 触发 CI 编译
@@ -116,10 +126,12 @@ jobs:
         # 只有 PAT（SYNC_TOKEN）才行；未配置 PAT 时上面用 GITHUB_TOKEN 的 push
         # 同样不会触发 CI，此时需手动运行 CI 或在仓库配置 SYNC_TOKEN。
         GH_TOKEN: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+        # 必须显式指定仓库：runner 上还有 upstream remote，gh 会误解析到
+        # zufuliu/notepad4 导致 403（2026-12-22 实测踩坑）。
+        GH_REPO: ${{ github.repository }}
       run: |
         if gh workflow run "CI" --ref main; then
-          echo "已通过 PAT 触发 CI 编译"
+          echo "已触发 CI 编译"
         else
-          echo "::warning::触发 CI 失败：GITHUB_TOKEN 无权触发其他工作流，且用它推送也不会触发 CI。"
-          echo "::warning::请在仓库 Settings > Secrets 配置名为 SYNC_TOKEN 的 PAT（需 repo 权限）以自动触发编译发布。"
+          echo "::warning::触发 CI 失败：请检查 SYNC_TOKEN/GITHUB_TOKEN 的 actions:write 权限。"
         fi

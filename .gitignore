@@ -33,3 +33,4 @@ compile_commands.json
 *.orig
 *.log
 registry-compare/
+registry-scripts/

@@ -476,7 +476,7 @@ def main():
 
 	changed = 0
 	for root, dirs, files in os.walk(REPO_DIR):
-		dirs[:] = [d for d in dirs if d not in ('.git', '.workbuddy', '__pycache__', 'scintilla', 'bin', 'obj', 'temp_zip_dir', 'registry-compare')]
+		dirs[:] = [d for d in dirs if d not in ('.git', '.workbuddy', '__pycache__', 'scintilla', 'bin', 'obj', 'temp_zip_dir', 'registry-compare', 'registry-scripts')]
 		for name in files:
 			ext = os.path.splitext(name)[1].lower()
 			if ext in TEXT_EXT_SKIP:
